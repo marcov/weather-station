@@ -53,13 +53,46 @@ try {
             });
             await page.waitForTimeout(renderWaitMs);
 
-            const svg = await page.locator('.highcharts-root').first().evaluate((element) => {
-                const clone = element.cloneNode(true);
-                if (!clone.hasAttribute('xmlns')) {
-                    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-                }
-                return clone.outerHTML;
+            const chart = page.locator('.highcharts-root').first();
+            const imageUrls = await chart.evaluate((element) => {
+                return [...new Set([...element.querySelectorAll('image')].map((image) => {
+                    const href = image.getAttribute('href')
+                        || image.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
+                    return href ? new URL(href, image.baseURI).href : null;
+                }).filter((url) => url && !url.startsWith('data:')))];
             });
+            const embeddedImages = {};
+            for (const url of imageUrls) {
+                const response = await page.request.get(url, { timeout: 30_000, maxRetries: 2 });
+                if (!response.ok()) {
+                    throw new Error(`failed to download SVG image ${url}: HTTP ${response.status()}`);
+                }
+                const contentType = (response.headers()['content-type'] || '').split(';')[0].trim();
+                if (!contentType.startsWith('image/')) {
+                    throw new Error(`unexpected content type for SVG image ${url}: ${contentType}`);
+                }
+                embeddedImages[url] = `data:${contentType};base64,${(await response.body()).toString('base64')}`;
+            }
+
+            const svg = await chart.evaluate((element, images) => {
+                const clone = element.cloneNode(true);
+                const xlinkNamespace = 'http://www.w3.org/1999/xlink';
+                for (const image of clone.querySelectorAll('image')) {
+                    const href = image.getAttribute('href') || image.getAttributeNS(xlinkNamespace, 'href');
+                    if (!href) continue;
+                    const embedded = images[new URL(href, element.baseURI).href] || href;
+                    image.setAttribute('href', embedded);
+                    if (image.hasAttributeNS(xlinkNamespace, 'href')) {
+                        image.setAttributeNS(xlinkNamespace, 'xlink:href', embedded);
+                    }
+                }
+                const serialized = new XMLSerializer().serializeToString(clone);
+                const parsed = new DOMParser().parseFromString(serialized, 'image/svg+xml');
+                if (parsed.querySelector('parsererror')) {
+                    throw new Error('exported SVG is invalid XML');
+                }
+                return serialized;
+            }, embeddedImages);
 
             await writeFile(temporary, `<?xml version="1.0" encoding="UTF-8"?>\n${svg}\n`);
         } else {
