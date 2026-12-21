@@ -60,17 +60,19 @@ resize_pngs() {
             value_labels_x=1
         fi
 
-        # Normalize the Seasons chart, then put each region at the source
-        # coordinates CML uses. CML supplies the title and units.
-        convert "${img}" -resize "${scaled_resolution}" -write mpr:chart +delete \
+        # Crop at the Seasons skin's native size so each chart region is
+        # resampled once. Match the label backgrounds to CML's white dividers.
+        convert "${img}" -resize '400x240!' -write mpr:chart +delete \
             -size "${scaled_resolution}" xc:white \
-            \( mpr:chart -crop 248x141+38+14 +repage -resize '264x135!' \) \
+            \( mpr:chart -crop 330x188+51+19 +repage -resize '264x135!' \) \
                 -geometry +32+13 -composite \
-            \( mpr:chart -crop 31x141+6+14 +repage -resize '22x135!' \) \
+            \( mpr:chart -crop 41x188+8+19 +repage -resize '22x135!' \
+                -colorspace gray -level '0%,96%' \) \
                 -geometry "+${value_labels_x}+13" -composite \
-            \( mpr:chart -crop 300x13+0+155 +repage -resize '319x13!' \) \
+            \( mpr:chart -crop 400x17+0+207 +repage -resize '319x13!' \
+                -colorspace gray -level '0%,96%' \) \
                 -geometry -6+148 -composite \
-            "${cml_upload_path}/${img##*/}"
+            -depth 8 "${cml_upload_path}/${img##*/}"
     done
 }
 
