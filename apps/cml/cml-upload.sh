@@ -64,12 +64,12 @@ resize_pngs() {
         # coordinates CML uses. CML supplies the title and units.
         convert "${img}" -resize "${scaled_resolution}" -write mpr:chart +delete \
             -size "${scaled_resolution}" xc:white \
-            \( mpr:chart -crop 252x141+34+14 +repage -resize '264x135!' \) \
+            \( mpr:chart -crop 248x141+38+14 +repage -resize '264x135!' \) \
                 -geometry +32+13 -composite \
-            \( mpr:chart -crop 29x141+6+14 +repage -resize '22x135!' \) \
+            \( mpr:chart -crop 31x141+6+14 +repage -resize '22x135!' \) \
                 -geometry "+${value_labels_x}+13" -composite \
-            \( mpr:chart -crop 300x13+0+155 +repage -resize '314x13!' \) \
-                -geometry -2+148 -composite \
+            \( mpr:chart -crop 300x13+0+155 +repage -resize '319x13!' \) \
+                -geometry -6+148 -composite \
             "${cml_upload_path}/${img##*/}"
     done
 }
