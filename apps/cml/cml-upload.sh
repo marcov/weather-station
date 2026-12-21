@@ -30,7 +30,8 @@ declare -r cml_upload_path="${data_dir}/cml-upload"
 declare -r ftpSendCmds="/tmp/cml_ftp_commands.txt"
 
 #
-# This is the default resolution for wview charts, as specified in /etc/wview/graphics.conf
+# CML expects a 300x180 WView image. It extracts a 288x155 tile starting at
+# (8,13) and redraws parts of the old axes around tile x=22 and y=136.
 #
 declare -r scaled_resolution=300x180
 
@@ -52,10 +53,15 @@ upload_needed_or_exit() {
 
 resize_pngs() {
     echo "Creating resized image for proper rendering on CML website"
-    for img in `find "${data_dir}" -name "*day.png"`; do
-        dst_small="${cml_upload_path}/$(basename "$img")"
-
-        convert -resize "${scaled_resolution}" "${img}" "${dst_small}"
+    local img
+    for img in "${data_dir}"/*day.png; do
+        # CML supplies the titles and units. Remove the WeeWX title band and
+        # fit the plot and both axes between CML's legacy axis overlays.
+        convert "${img}" -resize "${scaled_resolution}" \
+            -crop 300x158+0+15 +repage -resize 260x132 \
+            -background white -gravity center -extent 260x132 \
+            -gravity northwest -extent "${scaled_resolution}-34-15" \
+            "${cml_upload_path}/${img##*/}"
     done
 }
 
