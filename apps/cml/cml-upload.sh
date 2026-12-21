@@ -30,8 +30,8 @@ declare -r cml_upload_path="${data_dir}/cml-upload"
 declare -r ftpSendCmds="/tmp/cml_ftp_commands.txt"
 
 #
-# CML expects a 300x180 WView image. It extracts a 288x155 tile starting at
-# (8,13) and redraws parts of the old axes around tile x=22 and y=136.
+# CML expects a 300x180 WView image. It extracts the plot, value labels
+# and time labels separately, then assembles them into a 288x155 tile.
 #
 declare -r scaled_resolution=300x180
 
@@ -53,14 +53,23 @@ upload_needed_or_exit() {
 
 resize_pngs() {
     echo "Creating resized image for proper rendering on CML website"
-    local img
+    local img value_labels_x
     for img in "${data_dir}"/*day.png; do
-        # CML supplies the titles and units. Remove the WeeWX title band and
-        # fit the plot and both axes between CML's legacy axis overlays.
-        convert "${img}" -resize "${scaled_resolution}" \
-            -crop 300x158+0+15 +repage -resize 260x132 \
-            -background white -gravity center -extent 260x132 \
-            -gravity northwest -extent "${scaled_resolution}-34-15" \
+        value_labels_x=6
+        if [[ ${img##*/} == baromday.png ]]; then
+            value_labels_x=1
+        fi
+
+        # Normalize the Seasons chart, then put each region at the source
+        # coordinates CML uses. CML supplies the title and units.
+        convert "${img}" -resize "${scaled_resolution}" -write mpr:chart +delete \
+            -size "${scaled_resolution}" xc:white \
+            \( mpr:chart -crop 252x141+34+14 +repage -resize '264x135!' \) \
+                -geometry +32+13 -composite \
+            \( mpr:chart -crop 29x141+6+14 +repage -resize '22x135!' \) \
+                -geometry "+${value_labels_x}+13" -composite \
+            \( mpr:chart -crop 300x13+0+155 +repage -resize '314x13!' \) \
+                -geometry -2+148 -composite \
             "${cml_upload_path}/${img##*/}"
     done
 }
